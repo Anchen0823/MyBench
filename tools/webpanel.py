@@ -2,6 +2,7 @@
 import argparse
 import datetime as dt
 import json
+import os
 import re
 import secrets
 import shutil
@@ -364,6 +365,29 @@ def server_for(manager,port):
     return server
 
 
+def lock_dashboard(home):
+    """Prevent two dashboard instances on different ports from managing one data root."""
+    directory=Path(home).resolve()/"dashboard"
+    directory.mkdir(parents=True,exist_ok=True)
+    f=(directory/"server.lock").open("a+b")
+    f.seek(0,2)
+    if f.tell()==0:
+        f.write(b"\0")
+        f.flush()
+    f.seek(0)
+    try:
+        if os.name=="nt":
+            import msvcrt
+            msvcrt.locking(f.fileno(),msvcrt.LK_NBLCK,1)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except OSError as exc:
+        f.close()
+        raise ValueError("Another dashboard holds the data directory lock") from exc
+    return f
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--home",type=Path,default=ROOT.parent)
@@ -387,8 +411,12 @@ def main():
             if not profiles[name].is_file():
                 p.error("Profile command file not found: "+name)
     # Bind before starting the manager, so another dashboard at the same port cannot touch job state.
+    if a.home.resolve().is_relative_to(ROOT.resolve()):
+        p.error("Data directory must be outside admin repository")
     server=server_for(None,a.port)
+    held=None
     try:
+        held=lock_dashboard(a.home)
         server.manager=Manager(a.home,a.key,a.cpp_image,a.lean_image,profiles,a.clear_detached)
         url="http://"+server.expected_host
         print("MyBench dashboard:",url,flush=True)
@@ -409,6 +437,9 @@ def main():
     except Exception:
         server.server_close()
         raise
+    finally:
+        if held is not None:
+            held.close()
 
 
 if __name__=="__main__":

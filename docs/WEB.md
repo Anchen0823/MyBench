@@ -5,14 +5,14 @@ Python 3.10+，仅标准库，零 npm/pip 依赖。管理员在可信仓库执�
     git pull origin main
     python tools/webpanel.py
 
-浏览器自动打开 http://127.0.0.1:8765/ 。保留终端运行。已克隆旧版的管理员需先切到 main 并更新；全新安装见 [QUICKSTART.md](QUICKSTART.md)。
+Windows 也可直接双击仓库根目录的 Start-MyBench.cmd。浏览器自动打开 http://127.0.0.1:8765/ 。保留终端运行。已克隆旧版的管理员需先切到 main 并更新；全新安装见 [QUICKSTART.md](QUICKSTART.md)。
 
 - 发起评测：选择图形 Agent、OpenCode 或预配置的 CLI。填写准确模型版本、推理配置和实际 harness。模型 ID 可通过“发现模型”查询已配置的 OpenCode。
 - 图形 Agent：面板会展示单题目录和统一提示词。打开新的会话，点击开始计时后立即发送；答题结束后点击结束并收集。
 - CLI：自动逐题调用独立进程，提供实时阶段与最近 40 KB 日志。停止按钮保留已生成答卷并暂停剩余题；可继续尚未开始的题，不重置已有尝试。
 - 全部收集后独立评分并生成本地榜单；缺少私钥、Docker 或 Lean 时按原协议处理。可补齐后重评同一证据。
 - 历史与榜单直接读取现有 runs/results，不创建虚假成绩。不同题库和 track 分组；未完整评分不排名。
-- 每次只允许一个由面板管理的 runner。不要同时从外部命令行启动同一个数据目录的 runner 或多个面板。
+- 每次只允许一个由面板管理的 runner。同一数据目录的多个面板由文件锁拦截；不要同时从外部命令行启动同一个数据目录的 runner。
 
 ## 配置
 
