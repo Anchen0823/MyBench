@@ -1,4 +1,7 @@
 import sys
+import json
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -52,6 +55,37 @@ class RunnerTests(unittest.TestCase):
                 self.skipTest("symlink unavailable")
             with self.assertRaises(ValueError):
                 runner.normal_file(work,Path("link"))
+
+
+    def test_full_mock_run(self):
+        # No real model, API keys, Docker, or actual Q001 answer are used.
+        with tempfile.TemporaryDirectory() as tmp:
+            home=Path(tmp)
+            admin=home/"admin"
+            admin.mkdir()
+            for dirname in ("tools","questions"):
+                shutil.copytree(ROOT/dirname,admin/dirname,ignore=shutil.ignore_patterns("__pycache__"))
+            (admin/"results").mkdir()
+            runner.init_git(admin)
+            runner.commit(admin,"Mock benchmark","tools","questions")
+            key=home/"private"/"v0.1.json"
+            key.parent.mkdir()
+            key.write_text(json.dumps({"suite":"v0.1","Q001":"123","Q002_seed":"mock"}))
+            command=home/"command.json"
+            fake=("from pathlib import Path; import sys; "
+                  "p=Path('submission')/sys.argv[1]; "
+                  "(p/'answer.txt').write_text('123') if sys.argv[1]=='Q001' else None")
+            command.write_text(json.dumps([sys.executable,"-c",fake,"{qid}","{prompt}"]))
+            subprocess.run([sys.executable,str(admin/"tools/runner.py"),
+                            "--home",str(home),"--mode","custom","--model","MOCK",
+                            "--config","test","--harness","mock subprocess","--run-id","mock-r1",
+                            "--command-file",str(command),"--timeout","10"],check=True,capture_output=True,timeout=40)
+            result=json.loads((admin/"results/mock-r1.json").read_text())
+            self.assertEqual([result["questions"][q]["score"] for q in ("Q001","Q002","Q003")],[10,0,0])
+            self.assertTrue(all(v["duration_ms"]>=0 for v in result["questions"].values()))
+            self.assertEqual(len(result["runner"]),3)
+            self.assertIn("MOCK",(admin/"LEADERBOARD.md").read_text(encoding="utf-8"))
+            self.assertEqual(runner.git(home/"runs/mock-r1/evidence","rev-list","--count","HEAD"),"4")
 
 
 if __name__=="__main__":
