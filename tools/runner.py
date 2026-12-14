@@ -3,6 +3,8 @@ import argparse
 import datetime as dt
 import os
 import re
+import secrets
+import time
 import shutil
 import signal
 import stat
@@ -126,12 +128,23 @@ def kill(proc):
     proc.wait()
 
 
-def run_cli(template,work,qid,log,timeout):
+def run_cli(template,work,qid,log,timeout,stop_file=None):
     flags={"creationflags":subprocess.CREATE_NEW_PROCESS_GROUP} if os.name=="nt" else {"start_new_session":True}
     with log.open("wb") as f:
         proc=subprocess.Popen(expand(template,work,qid),cwd=work,stdin=subprocess.DEVNULL,stdout=f,stderr=subprocess.STDOUT,**flags)
         try:
-            return proc.wait(timeout=timeout or None),False
+            deadline=time.monotonic()+timeout if timeout else None
+            while True:
+                if stop_file is not None and stop_file.exists():
+                    kill(proc)
+                    return 130,False
+                if deadline is not None and time.monotonic()>=deadline:
+                    kill(proc)
+                    return 124,True
+                try:
+                    return proc.wait(timeout=0.25),False
+                except subprocess.TimeoutExpired:
+                    continue
         except subprocess.TimeoutExpired:
             kill(proc)
             return 124,True
@@ -190,10 +203,17 @@ def new_run(a,home):
     return run,state
 
 
+def progress(run,phase,qid=None,**extra):
+    bench.save(run/"progress.json",{"phase":phase,"qid":qid,"nonce":secrets.token_hex(12),
+                                   "updated_at":bench.now(),**extra})
+
+
 def evaluate(run,state,a):
+    progress(run,"grading")
     key=a.key.resolve() if a.key else Path(state["key"])
     if not key.is_file():
         print(f"Private key missing: {key}\nAnswers preserved. Install key, then run --grade-only {run.name}.")
+        progress(run,"awaiting_grade",reason="Private key missing")
         return
     result=judge.grade(argparse.Namespace(run=run,checkout=Path(state["evidence"]),key=key,
                       source_url=a.source_url or "",cpp_image=a.cpp_image or state["cpp_image"],
@@ -211,6 +231,7 @@ def evaluate(run,state,a):
         print(q,v["status"],"score:",v["score"],"time_ms:",v.get("duration_ms"))
     print(f"Evidence Git: {state['evidence']}\nResult: {dest}\nLeaderboard: {ROOT/'LEADERBOARD.md'}")
     print("Review before publishing. No GitHub push was performed.")
+    progress(run,"graded")
 
 
 def main():
@@ -251,9 +272,16 @@ def main():
             p.error("Run incomplete; resume first")
         evaluate(run,state,a)
         return
+    stop_file=run/"stop.request"
+    if stop_file.exists():
+        stop_file.unlink()
+    progress(run,"preparing")
     print("Sandbox the agent to its question folder; folder layout alone is not access control.")
     for q in SUITE["questions"]:
         qid=q["id"]
+        if stop_file.exists():
+            progress(run,"interrupted")
+            return
         if qid in state["completed"]:
             print(qid,"already captured; skipped")
             continue
@@ -263,18 +291,23 @@ def main():
         if not work.exists():
             make_question(work,q)
         if state["mode"]=="gui":
+            progress(run,"awaiting_start",qid,workspace=str(work),prompt=PROMPT)
             print(f"\n{qid}: {q['title']}\nOpen a NEW Agent session in:\n{work}\n\nPaste:\n{PROMPT}\n")
-            input("Ready? Press Enter immediately BEFORE sending the prompt: ")
+            if input("Ready? Press Enter immediately BEFORE sending the prompt: ").strip()=="stop":
+                progress(run,"interrupted")
+                return
         else:
             print(f"\nRunning {qid} in {work}; log: {run/(qid+'.log')}",flush=True)
         bench.start(run,qid,"operator" if state["mode"]=="gui" else "process")
+        progress(run,"awaiting_finish" if state["mode"]=="gui" else "running",qid,workspace=str(work))
         code=None
         timed_out=False
         try:
             if state["mode"]=="gui":
-                input("After Agent has STOPPED and saved answers, press Enter: ")
+                if input("After Agent has STOPPED and saved answers, press Enter: ").strip()=="stop":
+                    code=130
             else:
-                code,timed_out=run_cli(state["command"],work,qid,run/(qid+".log"),state["timeout"])
+                code,timed_out=run_cli(state["command"],work,qid,run/(qid+".log"),state["timeout"],stop_file)
         except OSError:
             # Failed process launch is not a model attempt.
             times=bench.load(run/"timings.json")
@@ -282,15 +315,19 @@ def main():
             bench.save(run/"timings.json",times)
             raise
         bench.finish(run,qid,code)
+        progress(run,"capturing",qid)
         state["completed"][qid]={**snapshot(work,Path(state["evidence"]),q),"exit_code":code,"timed_out":timed_out}
         bench.save(run/"runner.json",state)
         print(qid,"captured:",state["completed"][qid]["files"],flush=True)
         if code==130:
+            progress(run,"interrupted",qid)
             print(f"Interrupted attempt captured. Continue with --resume {run.name}")
             return
     if a.no_grade:
+        progress(run,"awaiting_grade",reason="Grading deferred")
         print(f"All captured. Grade with --grade-only {run.name}")
     elif any(v["exit_code"] not in (None,0,124) for v in state["completed"].values()):
+        progress(run,"awaiting_grade",reason="Review abnormal CLI exit")
         print(f"Abnormal CLI exit; review logs, then --grade-only {run.name}")
     else:
         evaluate(run,state,a)

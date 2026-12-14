@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="mybench-token" content="__MYBENCH_TOKEN__">
+<title>MyBench · Control Room</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<div class="shell">
+  <aside>
+    <div class="brand"><span class="logo">M</span><div>MyBench<small>CONTROL ROOM</small></div></div>
+    <div class="nav">
+      <a href="#overview">总览</a><a href="#new">发起评测</a><a href="#live">运行中心</a><a href="#history">历史记录</a><a href="#ranking">排行榜</a>
+    </div>
+    <div class="aside-foot"><span class="dot"></span> 本地管理员模式<br><small>独立评分 · 可信工作区</small></div>
+  </aside>
+  <main>
+    <header id="overview"><div><div class="eyebrow">PERSONAL MODEL EVALUATION</div><h1>评测控制台</h1><p>从模型答题到独立评分，统一管理每次实验。</p></div><div id="connection" class="pill">连接中</div></header>
+    <div class="metrics"><article><label>题库版本</label><strong id="suite">—</strong><small id="question-count">—</small></article><article><label>历史运行</label><strong id="run-count">—</strong><small>所有尝试均保留</small></article><article><label>有效排名</label><strong id="rank-count">—</strong><small>仅完整独立评分</small></article><article><label>当前状态</label><strong id="activity">—</strong><small id="activity-sub">—</small></article></div>
+    <section class="panel"><div class="section-head"><div><h2>环境检查</h2><p>检测程序路径及配置是否存在，不代表镜像和模型 API 已验证。</p></div></div><div id="environment" class="env"></div></section>
+    <div id="message" class="message hidden" role="status"></div>
+    <section id="new" class="panel">
+      <div class="section-head"><div><div class="eyebrow">NEW EVALUATION</div><h2>发起评测</h2><p>每题新工作区，外部计时，自动收集证据。</p></div><span id="start-state" class="pill">待配置</span></div>
+      <form id="start-form">
+        <div class="fields">
+          <label>模型准确版本<input name="model" required maxlength="160" placeholder="DeepSeek-V4.1-Flash-1214"></label>
+          <label>运行方式<select name="mode" id="mode"><option value="gui">图形 Agent（浏览器辅助计时）</option><option value="opencode">OpenCode CLI（自动）</option><option value="custom">本地预配置 CLI（自动）</option></select></label>
+          <label id="opencode-field" class="hidden">Provider / Model ID<div class="inline"><input name="opencode_model" list="models" placeholder="provider/model"><button id="discover" type="button" class="secondary">发现模型</button></div><datalist id="models"></datalist></label>
+          <label id="profile-field" class="hidden">CLI 配置<select name="profile" id="profiles"></select></label>
+          <label>Agent 软件 / 版本<input name="harness" required maxlength="200" placeholder="例如 OpenCode 具体版本"></label>
+          <label>推理配置及工具预算<input name="config" required maxlength="500" value="max; local tools; no web"></label>
+          <label>CLI 单题超时（秒，0 不限制）<input name="timeout" type="number" min="0" max="86400" value="1800" required></label>
+          <label>Run ID（可选，自动生成）<input name="run_id" maxlength="96" placeholder="deepseek-1214-agent-r1"></label>
+        </div>
+        <label class="check"><input name="no_grade" type="checkbox">只收集答卷，暂不评分</label>
+        <label class="check"><input id="confirm-isolation" type="checkbox" required>已配置参赛 Agent 的工作区权限，禁止读取管理员文件和其他答案。</label>
+        <div class="form-foot"><small>不会自动发布 GitHub 成绩；确认后再提交管理员结果 PR。</small><button id="launch" type="submit">启动评测</button></div>
+      </form>
+    </section>
+    <section id="live" class="panel">
+      <div class="section-head"><div><div class="eyebrow">RUN MONITOR</div><h2>运行中心</h2><p>进度实时刷新；CLI 日志仅显示最近 40 KB。</p></div><select id="run-select" aria-label="选择历史运行"></select></div>
+      <div id="run-meta" class="empty">尚无运行记录。</div>
+      <div id="questions" class="question-grid"></div>
+      <div id="controls" class="hidden"></div>
+      <div id="logs" class="log-box hidden"><div class="section-head"><h3>执行日志</h3><select id="log-kind" aria-label="日志类型"><option value="runner">运行器</option></select></div><pre id="log-text">—</pre><small>日志可能含敏感信息，请勿直接公开。</small></div>
+    </section>
+    <section id="history" class="panel"><div class="section-head"><div><div class="eyebrow">EXPERIMENTS</div><h2>历史记录</h2></div></div><div class="table-wrap"><table><thead><tr><th>模型 / Run</th><th>状态</th><th>已收集</th><th>总耗时</th><th>操作</th></tr></thead><tbody id="history-body"></tbody></table></div></section>
+    <section id="ranking" class="panel"><div class="section-head"><div><div class="eyebrow">LEADERBOARD</div><h2>模型排行榜</h2><p>分数优先，同分按完整总耗时；Pending 不参与排名。</p></div><select id="rank-group" aria-label="排行榜分组"></select></div><div class="table-wrap" id="rank-table"></div></section>
+    <footer>MyBench · Local operator dashboard · 不把测试通过等同于数学证明审查。</footer>
+  </main>
+</div>
+</body>
+</html>
