@@ -1,0 +1,37 @@
+{
+  "suite": "v0.1",
+  "questions": [
+    {
+      "id": "Q001",
+      "title": "二分图矩阵计数",
+      "category": "math",
+      "points": 10,
+      "kind": "integer",
+      "files": [
+        "answer.txt",
+        "proof.md"
+      ]
+    },
+    {
+      "id": "Q002",
+      "title": "模三频次子数组",
+      "category": "algorithm",
+      "points": 10,
+      "kind": "cpp17",
+      "files": [
+        "solution.cpp",
+        "proof.md"
+      ]
+    },
+    {
+      "id": "Q003",
+      "title": "三元平方方程形式化",
+      "category": "lean",
+      "points": 10,
+      "kind": "lean4",
+      "files": [
+        "solution.lean"
+      ]
+    }
+  ]
+}
